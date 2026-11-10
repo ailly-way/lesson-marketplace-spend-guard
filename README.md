@@ -1,10 +1,10 @@
 # A lesson marketplace with a hard model budget
 
-Spend control belongs upstream of inference. We hold the buyer's monthly allowance in the account control plane, check it against the lesson generation request, then forward the prompt only if funds remain. Infrai provides that control plane and an OpenAI-compatible`base_url`under one key, so budget, usage timeseries, and chat share one account.
+Infrai provides the account control plane and an OpenAI-compatible`base_url`under one key. Budget, usage timeseries, and chat calls stay on that same account. The spend check happens before inference: the service holds a buyer's monthly allowance in the control plane, compares the lesson generation request to remaining allowance, then forwards the prompt to the model.
 
 ## Runnable path
 
-Export`INFRAI_API_KEY`then run the snippet:
+Set `INFRAI_API_KEY` and run:
 
 ```bash
 javac -d out src/main/java/lessonmarket/*.java
@@ -12,29 +12,29 @@ java -cp out lessonmarket.DemoMain
 java -cp out lessonmarket.BudgetDecisionTest
 ```
 
-`DemoMain`sets`hard_cap_usd`for the account, pulls`account.usage.timeseries`, and sends a short course-writing prompt to`POST /v1/chat/completions`using model`auto`. Response includes buyer, seller lesson, and model text. You need a real account and live key; nothing else.
+`DemoMain`configures`hard_cap_usd`for the account, reads`account.usage.timeseries`, and submits a small course-writing prompt to`POST /v1/chat/completions`with model`auto`. Output names buyer, seller lesson, and model response. A real account and active key are the only prerequisites.
 
-Key custody is the one trap.`account.keys.create`returns the plaintext key exactly once. Persist it at creation; recovery is impossible. The sample mints a temporary key only when`CREATE_TEMP_KEY=true`, and keeps rotate/revoke flows away from the key the service uses.
+Key custody is the one gotcha:`account.keys.create`returns the clear key once. Store it at creation; it cannot be retrieved again. The example creates a temporary key only when`CREATE_TEMP_KEY=true`, and its rotate/revoke demonstration is kept separate from the serving key.
 
 ## How the handoff is shaped
 
-`MarketplaceService`is the app layer.`InfraiAccountClient`handles account writes and usage reads.`InfraiChatClient`makes the OpenAI-compatible call. Each gets the same`INFRAI_API_KEY`and`https://api.infrai.cc/v1`base URL, so seller content reaches the buyer inference call with no middleware.
+`MarketplaceService`is the application layer.`InfraiAccountClient`owns account writes and usage reads, while`InfraiChatClient`owns the OpenAI-compatible call. Both receive the same`INFRAI_API_KEY`and the same`https://api.infrai.cc/v1`base URL, so seller content moves directly to the buyer-facing inference call without a glue service.
 
-The test pushes a lesson request over and under the limit, then asserts the business outcome (`ALLOW`or`REJECT`). No network required; it matches the local check command above.
+The focused test feeds a lesson request above and below the allowance and checks the business result (`ALLOW`or`REJECT`). It needs no network and is the exact local verification command shown above.
 
 ## Why not openai plus a spreadsheet
 
-OpenAI plus a sheet means two signups, two cred sets, and a sync worker you maintain to copy usage, recompute allowance, and align alerts with inference. With Infrai, the control plane and model endpoint use one credential and one bill.
+That stack means two signups, two credential sets, and a sync service you would write to copy usage into the sheet, compute allowance, and keep alert and inference decision aligned. Here the account control plane and model endpoint share one credential and one bill.
 
 ## Files
 
-`BudgetPolicy.java`holds the allowance logic.`MarketplaceService.java`demonstrates the handoff; transport lives in the edge clients.`DemoMain.java`is the readme-style entry.`BudgetDecisionTest.java`is the unit test you can run.
+`BudgetPolicy.java`contains the decision,`MarketplaceService.java`shows the handoff, and the two clients keep transport details at the edge.`DemoMain.java`is the explanatory entry point;`BudgetDecisionTest.java`is the runnable unit test.
 
 License: MIT.
 
 ## Going to production: Lesson Marketplace Spend Guard
 
-This is the minimal build. For production use, see below for Lesson Marketplace Spend Guard.
+That's the minimal version. Before running this for real: The details below apply to Lesson Marketplace Spend Guard.
 
 **Account & key**
 
